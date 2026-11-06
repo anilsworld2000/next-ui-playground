@@ -2,6 +2,13 @@
     line-height: 1.75;
 }
 
+html[data-theme="paper"] .markdown-document {
+    max-width: 68ch;
+    font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+    font-size: 1.125rem;
+    line-height: 1.85;
+}
+
 .markdown-document h1,
 .markdown-document h2,
 .markdown-document h3,

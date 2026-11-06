@@ -1,4 +1,4 @@
-export const THEME_KEYS = ["midnight", "emerald", "amethyst", "light", "monochrome"] as const;
+export const THEME_KEYS = ["midnight", "emerald", "amethyst", "light", "monochrome", "paper"] as const;
 
 export type ThemeKey = (typeof THEME_KEYS)[number];
 
@@ -11,6 +11,7 @@ export const THEMES: Record<ThemeKey, { name: string }> = {
     amethyst: { name: "Royal Amethyst" },
     light: { name: "Cloud Soft" },
     monochrome: { name: "Black & White" },
+    paper: { name: "Paper" },
 };
 
 export function isThemeKey(value: unknown): value is ThemeKey {

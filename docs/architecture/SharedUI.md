@@ -6,7 +6,7 @@
 
 ## Theme
 
-The active theme is applied to `html` with a validated `data-theme` key. Palette values live in CSS custom properties in `app/globals.css`, and Tailwind v4 `@theme inline` exposes semantic utilities such as `bg-canvas`, `bg-surface`, `text-main`, `text-muted`, `border-border-subtle`, `bg-primary`, and `text-danger`.
+The active theme is applied to `html` with a validated `data-theme` key. Palette values live in CSS custom properties in `app/globals.css`, and Tailwind v4 `@theme inline` exposes semantic utilities such as `bg-canvas`, `bg-surface`, `text-main`, `text-muted`, `border-border-subtle`, `bg-primary`, and `text-danger`. The Paper palette provides a low-glare surface; long-form serif typography is scoped to rendered Markdown in the Reading app.
 
 Shared UI and route-owned components use semantic utilities directly. `ThemeProvider` and `useTheme()` expose only theme selection state; they are not a styling API. Use tokens such as `bg-canvas`, `bg-surface`, `text-main`, `text-muted`, `border-border-subtle`, and `bg-primary` rather than palette-specific classes. Use paired status tokens such as `text-warning` with `bg-warning-surface` for status feedback. Keep fixed chart/portfolio series colors only when color encodes data meaning, and keep the playground's editable preview and print styling intentionally independent.
 
@@ -36,10 +36,10 @@ The migration is complete from the codebase side. The remaining work that still 
 
 - validate that the final theme boundary stays limited to selection state and selector UI
 - keep the shared shell architecture aligned with the documented responsiveness goals
-- keep unrelated finance-calculation test failures separate from the theme migration status
+- keep future finance-calculation work separate from theme migration changes
 - update the documentation when the implementation state changes
 
-Manual visual verification remains a human QA responsibility: all five theme palettes, interactive focus states, overlay surfaces, print/reading output, and narrow layouts should still be reviewed in the browser.
+Manual visual verification remains a human QA responsibility: all six theme palettes, interactive focus states, overlay surfaces, print/reading output, and narrow layouts should still be reviewed in the browser.
 
 ## Accessibility and behavior
 
