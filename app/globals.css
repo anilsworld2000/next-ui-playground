@@ -177,6 +177,35 @@
   --theme-info-surface: #e0f2fe;
 }
 
+[data-theme="paper"] {
+  color-scheme: light;
+  --theme-canvas: #f1f0e6;
+  --theme-surface: #f7f6ed;
+  --theme-surface-raised: #e9e8dc;
+  --theme-surface-hover: #e4e3d7;
+  --theme-sidebar: #f4f3e9;
+  --theme-primary: #465a4a;
+  --theme-primary-hover: #37483b;
+  --theme-primary-foreground: #ffffff;
+  --theme-link: #3c5944;
+  --theme-link-hover: #2b4232;
+  --theme-accent: #dce3d6;
+  --theme-main: #292b25;
+  --theme-muted: #5b5e53;
+  --theme-inverse: #f7f6ed;
+  --theme-border-subtle: #d0d0c2;
+  --theme-border-strong: #898b7d;
+  --theme-focus: #3c5944;
+  --theme-success: #315d3b;
+  --theme-success-surface: #dce9da;
+  --theme-warning: #73551e;
+  --theme-warning-surface: #f1e8c9;
+  --theme-danger: #8b3f35;
+  --theme-danger-surface: #f0ded8;
+  --theme-info: #35576b;
+  --theme-info-surface: #dce8eb;
+}
+
 body {
   font-family: "Avenir Next", Avenir, "Helvetica Neue", sans-serif;
   letter-spacing: 0;

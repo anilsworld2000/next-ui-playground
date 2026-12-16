@@ -16,9 +16,9 @@ Role-specific implementation and review workflows are defined in `.github/skills
 
 ## Shared contracts
 
-Use shared components and utilities before creating new equivalents. Use `useTheme()` for theme tokens, `cnClassNames()` for class composition, and Lucide icons with the shared icon sizes. Keep client-only browser APIs inside client components and event handlers.
+Use shared components and utilities before creating new equivalents. Use semantic CSS/Tailwind tokens for theme styling, `useTheme()` for theme selection state, `cnClassNames()` for class composition, and Lucide icons with the shared icon sizes. Keep client-only browser APIs inside client components and event handlers.
 
-Framework-agnostic calculation APIs intentionally shared across route areas live under root `lib/`. The personal-finance calculation module has no UI or runtime framework dependencies; its Monte Carlo retirement engine exposes randomized path simulation and percentile summaries. Route-specific calculations remain with their owning micro app.
+Framework-agnostic calculation APIs intentionally shared across route areas live under root `lib/`. The personal-finance calculation module has no UI or runtime framework dependencies; route-specific calculations remain with their owning micro app.
 
 ## Dependency-impact workflow
 
@@ -47,8 +47,6 @@ No new package is required for the type-module migration. The former aggregate t
 
 Keep domain state and behavior inside the owning micro app. Shared components should remain generic. Do not introduce server persistence, APIs, or global state for a client-only feature without updating this document and its decision record.
 
-The Games micro app follows these boundaries with a dashboard-registered catalog at `/games` and an independent local Tic-Tac-Toe route at `/games/tic-tac-toe`. Its state and game rules stay within the Games route area; adding another game does not require a shared provider or server boundary.
-
 ## Architecture review
 
 ### Current strengths
@@ -70,7 +68,7 @@ The Games micro app follows these boundaries with a dashboard-registered catalog
 - Route navigation metadata is duplicated inside micro-app layouts.
 - `UserContext` is presentation state, not authentication or authorization.
 - The app now exposes a server-only auth boundary in `app/auth/session.ts`, plus a demo login flow in `app/login/page.tsx`, so the wallet routes can enforce a genuine route access check instead of relying on UI state.
-- Theme palettes now use root CSS custom properties mapped to Tailwind v4 semantic utilities. `useTheme()` retains stable semantic class aliases as a migration compatibility layer.
+- Theme palettes use root CSS custom properties mapped to Tailwind v4 semantic utilities. `useTheme()` exposes theme selection state only; the Paper palette adds Reading-specific long-form typography without changing typography on other routes.
 - Theme preference is read from a validated root-readable cookie, preventing a saved-theme hydration flash. Reading it in the root layout makes all routes request-dynamic; this is an explicit tradeoff if static generation becomes important.
 - Responsive navigation, focus management, and mobile shell behavior are not yet explicit shared responsibilities.
 
@@ -108,11 +106,11 @@ Recommended ownership:
 
 ### Theme migration status
 
-- **Complete — palette and initialization:** five CSS-variable palettes live in `app/globals.css`; validated `app-theme` cookie initializes `html[data-theme]` before render. The root cookie makes every route request-dynamic.
+- **Complete — palette and initialization:** six CSS-variable palettes live in `app/globals.css`; validated `app-theme` cookie initializes `html[data-theme]` before render. The root cookie makes every route request-dynamic.
 - **Complete — shared UI:** shared controls, cards, charts, navigation shell, forms, menus/portals, notifications, and `DataGrid` use semantic utilities directly. `useTheme()` exposes selection state only.
 - **Complete — route-owned consumers:** home, login, counter, playground shell/editor controls, devotional, finance calculators, Reading chrome, and Wallet screens use semantic utilities. No active styling consumer uses a React theme class map.
-- **Complete with intentional exceptions — authored/data palettes:** active warning/success/error/goal status styling uses semantic status tokens. Preserve the playground's editable component preview/variants, print-specific black-on-white styling, and data-coded portfolio/chart series unless their design semantics change. Dormant wallet detail surfaces remain outside the active-route migration scope.
-- **Pending — visual verification:** theme key tests, lint, and build pass; visually inspect all five palettes across routes and body-level portals. The full suite currently has three unrelated finance-calculation expected-value failures; track those separately.
+- **Complete with intentional exceptions — authored/data palettes:** active warning/success/error/goal status styling uses semantic status tokens. Preserve the playground's editable component preview/variants, print-specific black-on-white styling, and data-coded portfolio/chart series unless their design semantics change. The Paper theme applies long-form typography only to rendered Reading content. Dormant wallet detail surfaces remain outside the active-route migration scope.
+- **Pending — visual verification:** theme tests, full suite, lint, and build pass; visually inspect all six palettes across routes and body-level portals.
 
 ### Current assistant-owned follow-through
 
@@ -120,12 +118,12 @@ Keep the remaining automated work narrow and explicit:
 
 - verify the final migration boundary stays limited to selection state in `useTheme()` and the selector UI
 - keep the architecture docs aligned with the actual state and the remaining manual verification scopes
-- track unrelated finance calculation mismatches separately from the theme migration in `lib/financeCalculations.test.ts`
+- keep future finance calculation work separate from theme migration changes in `lib/financeCalculations.test.ts`
 - avoid reintroducing compatibility abstractions that would re-expand the current cleanup scope
 
-Manual browser validation remains outside the assistant scope: all five palettes, portaled overlays, focus states, mobile responsiveness, and reading/print behavior should be checked by the human reviewer.
+Manual browser validation remains outside the assistant scope: all six palettes, portaled overlays, focus states, mobile responsiveness, and reading/print behavior should be checked by the human reviewer.
 
-Next action: complete browser visual verification of all five palettes, including body-level portals, focus states, and narrow layouts. Revisit the root-cookie dynamic rendering tradeoff only if static generation becomes a requirement.
+Next action: complete browser visual verification of all six palettes, including body-level portals, focus states, and narrow layouts. Revisit the root-cookie dynamic rendering tradeoff only if static generation becomes a requirement.
 
 ### Security and scalability principles
 
