@@ -1,316 +1,553 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import cnClassNames, { GENERIC_LABELS, ICON_SIZES } from "@/app/utils";
-import Tabs from "@/app/components/Layouts/Tabs";
+import { useMemo, useRef, useState } from "react";
+import {
+    Car,
+    GraduationCap,
+    Heart,
+    House,
+    Plane,
+    School,
+    Shield,
+    Target,
+    TreePalm,
+    X,
+    type LucideIcon,
+} from "lucide-react";
 import Button from "@/app/components/Buttons/Button";
 import Dropdown from "@/app/components/Dropdown/Dropdown";
-import {Save, X } from "lucide-react";
 import FormInput from "@/app/components/Form/FormInput";
-
-// Form state interface
-export interface GoalCreateFormData {
-    // Basics
-    name: string;
-    riskProfile: "Low" | "Moderate" | "High";
-
-    // Timeline
-    startYear: number;
-    targetYear: number;
-    postGoalYears: number;
-
-    // Financial
-    targetAmount: number;
-    inflationRate: number;
-
-    // Investment
-    initialInvestment: number;
-    monthlyContribution: number;
-    expectedReturnRate: number;
-}
-
-const INITIAL_FORM_STATE: GoalCreateFormData = {
-    name: "",
-    riskProfile: "Moderate",
-    startYear: new Date().getFullYear(),
-    targetYear: new Date().getFullYear() + 1,
-    postGoalYears: 0,
-    targetAmount: 0,
-    inflationRate: 6,
-    initialInvestment: 0,
-    monthlyContribution: 0,
-    expectedReturnRate: 8,
-};
+import StatusBadge from "@/app/components/Badges/StatusBadge";
+import cnClassNames, { GENERIC_LABELS, GOAL_LABELS, ICON_SIZES, getFormatedCurrency } from "@/app/utils";
+import type { Goal, GoalRiskProfile, GoalType } from "./types";
+import {
+    applyGoalTemplate,
+    createGoalFormState,
+    isCurrencyGoalHelper,
+    parseGoalForm,
+    updateGoalFormField,
+    type GoalFormState,
+} from "./goalForm";
+import { computeGoalMetrics } from "./goalMetrics";
+import { GOAL_TEMPLATE_LIST, GOAL_TEMPLATES, defaultReturnFor } from "./goalTemplates";
+import CurrencyInput from "./CurrencyInput";
 
 interface GoalCreateFormProps {
-    onSubmit: (data: GoalCreateFormData) => void;
-    onClose: () => void;
-    initialData?: GoalCreateFormData;
-    title?: string;
-    submitLabel?: string;
+    onSubmit: (goal: Goal) => void;
+    onRequestClose: () => void;
+    onDirtyChange: (dirty: boolean) => void;
+    initialData?: GoalFormState;
+    existingGoal?: Goal;
+    existingNames: string[];
+    mode: "create" | "edit";
+    now: Date;
 }
 
-type TabId = "basics" | "timeline" | "financial" | "investment";
+const TEMPLATE_ICONS: Record<string, LucideIcon> = {
+    Shield,
+    PalmTree: TreePalm,
+    House,
+    GraduationCap,
+    School,
+    Heart,
+    Plane,
+    Car,
+    Target,
+};
 
-export default function GoalCreateForm({ onSubmit, onClose, initialData, title = "Create New Goal", submitLabel = "Create" }: GoalCreateFormProps) {
-    const [formData, setFormData] = useState<GoalCreateFormData>(initialData ?? INITIAL_FORM_STATE);
-    const [activeTab, setActiveTab] = useState<TabId>("basics");
+const RISK_OPTIONS = [
+    { id: "low", label: GOAL_LABELS.lowRisk, value: "Low" as GoalRiskProfile },
+    { id: "moderate", label: GOAL_LABELS.moderateRisk, value: "Moderate" as GoalRiskProfile },
+    { id: "high", label: GOAL_LABELS.highRisk, value: "High" as GoalRiskProfile },
+];
+
+function formatAmount(value: number | null): string {
+    return value === null ? GENERIC_LABELS.notAvailable : getFormatedCurrency(value);
+}
+
+export default function GoalCreateForm({
+    onSubmit,
+    onRequestClose,
+    onDirtyChange,
+    initialData,
+    existingGoal,
+    existingNames,
+    mode,
+    now,
+}: GoalCreateFormProps) {
+    const [formData, setFormData] = useState<GoalFormState>(
+        () => initialData ?? createGoalFormState(GOAL_TEMPLATES.custom, now),
+    );
+    const [selectedType, setSelectedType] = useState<GoalType | null>(
+        initialData?.type ?? null,
+    );
+    const [isChangingType, setIsChangingType] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [isLoading, setIsLoading] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [hasSubmitted, setHasSubmitted] = useState(false);
+    const formRef = useRef<HTMLFormElement>(null);
+    const advancedRef = useRef<HTMLDetailsElement>(null);
+    const touchedFields = useRef<Set<string>>(
+        new Set(initialData ? Object.keys(initialData) : []),
+    );
 
-    useEffect(() => {
-        if (initialData) {
-            setFormData(initialData);
-        }
-    }, [initialData]);
+    const template = GOAL_TEMPLATES[selectedType ?? "custom"];
+    const previewResult = useMemo(() => {
+        if (!selectedType) return null;
+        return parseGoalForm(
+            {
+                ...formData,
+                id: existingGoal?.id ?? "goal-preview",
+            },
+            template,
+            now,
+            existingGoal,
+            existingNames,
+        );
+    }, [existingGoal, existingNames, formData, now, selectedType, template]);
+    const previewMetrics = previewResult?.ok
+        ? computeGoalMetrics(previewResult.goal, now)
+        : null;
+    const expectedReturnDefault = defaultReturnFor(
+        formData.ongoing === "true"
+            ? 0
+            : Math.max(0, Number(formData.targetYear) - now.getFullYear()),
+        formData.riskProfile,
+    );
 
-    // const validateAll = (): boolean => {
-    //     const tabs: TabId[] = ["basics", "timeline", "financial", "investment"];
-    //     return tabs.every(validateTab);
-    // };
+    const markDirty = () => onDirtyChange(true);
 
-    // Validation logic
-    const validateTab = (tabId: TabId): boolean => {
-        const newErrors: Record<string, string> = {};
-
-        if (tabId === "basics") {
-            if (!formData.name.trim()) newErrors.name = "Goal name is required";
-            else if (formData.name.length < 1 || formData.name.length > 150)
-                newErrors.name = "Name must be 1-150 characters";
-        }
-
-        if (tabId === "timeline") {
-            if (formData.startYear < 1900 || formData.startYear > 2500)
-                newErrors.startYear = "Start year must be between 1900-2500";
-            if (formData.targetYear < 1900 || formData.targetYear > 2500)
-                newErrors.targetYear = "Target year must be between 1900-2500";
-            if (formData.targetYear <= formData.startYear)
-                newErrors.targetYear = "Target year must be after start year";
-            if (formData.postGoalYears < 0 || formData.postGoalYears > 100)
-                newErrors.postGoalYears = "Post-goal years must be 0-100";
-        }
-
-        if (tabId === "financial") {
-            if (formData.targetAmount <= 0) newErrors.targetAmount = "Target amount must be greater than 0";
-            if (formData.inflationRate < 0 || formData.inflationRate > 50)
-                newErrors.inflationRate = "Inflation rate must be 0-50%";
-        }
-
-        if (tabId === "investment") {
-            if (formData.initialInvestment < 0) newErrors.initialInvestment = "Cannot be negative";
-            if (formData.monthlyContribution < 0) newErrors.monthlyContribution = "Cannot be negative";
-            if (formData.expectedReturnRate < 0) newErrors.expectedReturnRate = "Cannot be negative";
-        }
-
-        setErrors(newErrors);
-        return Object.keys(newErrors).length === 0;
+    const handleFieldChange = (field: string, value: string) => {
+        if (!selectedType) return;
+        touchedFields.current.add(field);
+        setFormData((previous) =>
+            updateGoalFormField(
+                previous,
+                field,
+                value,
+                template,
+                now,
+                touchedFields.current,
+            ),
+        );
+        setErrors((previous) => {
+            if (!previous[field]) return previous;
+            const next = { ...previous };
+            delete next[field];
+            return next;
+        });
+        markDirty();
     };
 
-    const handleInputChange = (field: keyof GoalCreateFormData, value: string | number) => {
-        setFormData((prev) => ({
-            ...prev,
-            [field]: value,
-        }));
-        // Clear error for this field when user starts typing
-        if (errors[field]) {
-            setErrors((prev) => {
-                const newErrors = { ...prev };
-                delete newErrors[field];
-                return newErrors;
-            });
-        }
+    const handleTemplateSelect = (type: GoalType) => {
+        const nextTemplate = GOAL_TEMPLATES[type];
+        setFormData((previous) =>
+            selectedType || isChangingType
+                ? applyGoalTemplate(previous, nextTemplate, now, touchedFields.current)
+                : createGoalFormState(nextTemplate, now),
+        );
+        setSelectedType(type);
+        setIsChangingType(false);
+        touchedFields.current.add("type");
+        setErrors({});
+        markDirty();
     };
 
-    const handleCreate = async () => {
-        if (!validateTab(activeTab)) return;
+    const focusFirstError = (field: string) => {
+        if (["expectedReturn", "taxHaircut", "costYear", "invested", "notes"].includes(field)) {
+            if (advancedRef.current) advancedRef.current.open = true;
+        }
+        requestAnimationFrame(() => {
+            const fieldContainer = Array.from(
+                formRef.current?.querySelectorAll<HTMLElement>("[data-goal-field]") ?? [],
+            ).find((element) => element.dataset.goalField === field);
+            const input = fieldContainer?.querySelector<HTMLElement>("input, button, [tabindex]:not([tabindex='-1'])")
+                ?? fieldContainer;
+            input?.scrollIntoView({ block: "center", behavior: "smooth" });
+            input?.focus();
+        });
+    };
 
-        setIsLoading(true);
+    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!template) return;
+
+        setHasSubmitted(true);
+        const result = parseGoalForm(
+            formData,
+            template,
+            now,
+            existingGoal,
+            existingNames,
+        );
+        if (!result.ok) {
+            setErrors(result.errors);
+            const firstError = Object.keys(result.errors)[0];
+            if (firstError) focusFirstError(firstError);
+            return;
+        }
+
+        setErrors({});
+        setIsSubmitting(true);
+        onDirtyChange(false);
         try {
-            onSubmit(formData);
+            onSubmit(result.goal);
         } finally {
-            setIsLoading(false);
+            setIsSubmitting(false);
         }
     };
 
-    // Tab content renderers
-    const renderBasicsTab = () => (
-        <div className="space-y-4">
+    const renderField = (
+        field: string,
+        label: string,
+        suffix?: string,
+        placeholder?: string,
+    ) => (
+        <div
+            key={field}
+            data-goal-field={field}
+            data-goal-first-field={field === "name" ? "true" : undefined}
+        >
             <FormInput
-                label="Goal Name"
-                value={formData.name}
-                onChange={(v) => handleInputChange("name", v)}
-                placeholder="e.g., Vacation Fund, Retirement"
-                error={errors.name}
-            />
-            <div className="flex flex-col gap-2">
-                <label className="text-sm font-semibold text-main">
-                    Risk Profile
-                </label>
-                <Dropdown<"Low" | "Moderate" | "High">
-                    options={[
-                        { id: "low", label: "Low Risk", value: "Low" },
-                        { id: "moderate", label: "Moderate Risk", value: "Moderate" },
-                        { id: "high", label: "High Risk", value: "High" },
-                    ]}
-                    value={formData.riskProfile}
-                    onChange={(value) => handleInputChange("riskProfile", value)}
-                />
-            </div>
-        </div>
-    );
-
-    const renderTimelineTab = () => (
-        <div className="space-y-4">
-            <FormInput
-                label="Start Year"
-                value={formData.startYear}
-                onChange={(v) => handleInputChange("startYear", v)}
-                type="number"
-                min={1900}
-                max={2500}
-                error={errors.startYear}
-            />
-            <FormInput
-                label="Target Year"
-                value={formData.targetYear}
-                onChange={(v) => handleInputChange("targetYear", v)}
-                type="number"
-                min={1900}
-                max={2500}
-                error={errors.targetYear}
-            />
-            <FormInput
-                label="Post-Goal Years"
-                value={formData.postGoalYears}
-                onChange={(v) => handleInputChange("postGoalYears", v)}
-                type="number"
-                min={0}
-                max={100}
-                error={errors.postGoalYears}
+                label={label}
+                value={formData[field] ?? ""}
+                onChange={(value) => handleFieldChange(field, String(value))}
+                placeholder={placeholder}
+                suffix={suffix}
+                error={errors[field]}
             />
         </div>
     );
 
-    const renderFinancialTab = () => (
-        <div className="space-y-4">
-            <FormInput
-                label="Target Amount"
-                value={formData.targetAmount}
-                onChange={(v) => handleInputChange("targetAmount", v)}
-                type="number"
-                placeholder="0"
-                suffix="₹"
-                error={errors.targetAmount}
-            />
-            <FormInput
-                label="Inflation Rate"
-                value={formData.inflationRate}
-                onChange={(v) => handleInputChange("inflationRate", v)}
-                type="number"
-                min={0}
-                max={50}
-                suffix="%"
-                error={errors.inflationRate}
+    const renderCurrencyField = (
+        field: string,
+        label: string,
+        placeholder?: string,
+    ) => (
+        <div key={field} data-goal-field={field}>
+            <CurrencyInput
+                label={label}
+                value={formData[field] ?? ""}
+                onChange={(value) => handleFieldChange(field, value)}
+                error={errors[field]}
+                placeholder={placeholder}
             />
         </div>
     );
 
-    const renderInvestmentTab = () => (
-        <div className="space-y-4">
-            <FormInput
-                label="Initial Investment"
-                value={formData.initialInvestment}
-                onChange={(v) => handleInputChange("initialInvestment", v)}
-                type="number"
-                placeholder="0"
-                suffix="₹"
-                error={errors.initialInvestment}
-            />
-            <FormInput
-                label="Monthly Contribution"
-                value={formData.monthlyContribution}
-                onChange={(v) => handleInputChange("monthlyContribution", v)}
-                type="number"
-                placeholder="0"
-                suffix="₹"
-                error={errors.monthlyContribution}
-            />
-            <FormInput
-                label="Expected Return Rate"
-                value={formData.expectedReturnRate}
-                onChange={(v) => handleInputChange("expectedReturnRate", v)}
-                type="number"
-                min={0}
-                suffix="%"
-                error={errors.expectedReturnRate}
-            />
-        </div>
-    );
-
-    const tabs = [
-        {
-            id: "basics" as TabId,
-            label: "Basics",
-            content: renderBasicsTab(),
-        },
-        {
-            id: "timeline" as TabId,
-            label: "Timeline",
-            content: renderTimelineTab(),
-        },
-        {
-            id: "financial" as TabId,
-            label: "Financial",
-            content: renderFinancialTab(),
-        },
-        {
-            id: "investment" as TabId,
-            label: "Investment",
-            content: renderInvestmentTab(),
-        },
+    const helperFields = template.helperFields.filter(
+        (field) => template.id !== "retirement"
+            || (field.key !== "currentAge" && field.key !== "retirementAge"),
+    ) ?? [];
+    const retirementFields = template.id === "retirement"
+        ? template.helperFields.filter(
+            (field) => field.key === "currentAge" || field.key === "retirementAge",
+        )
+        : [];
+    const rawReturn = Number(formData.expectedReturn);
+    const rawInflation = Number(formData.inflation);
+    const targetYearInput = Number(formData.targetYear);
+    const rawYearsLeft = formData.ongoing === "true"
+        ? 0
+        : targetYearInput - now.getFullYear();
+    const hasTargetYear = formData.ongoing === "true"
+        || (formData.targetYear.trim() !== "" && Number.isFinite(targetYearInput));
+    const isOverdue = formData.ongoing !== "true" && hasTargetYear && rawYearsLeft < 0;
+    const blockingDrawdownWarning = Number(formData.postGoalYears) > 0
+        && Number.isFinite(rawReturn)
+        && Number.isFinite(rawInflation)
+        && rawReturn <= rawInflation;
+    const duplicateWarning = previewResult?.ok && previewResult.warnings.length > 0;
+    const previewWarnings = [
+        ...(isOverdue ? [GOAL_LABELS.targetYearPassedWarning] : []),
+        ...(hasTargetYear && rawYearsLeft <= 3 && rawReturn > 8
+            ? [GOAL_LABELS.shortGoalReturnWarning]
+            : []),
+        ...(duplicateWarning ? [GOAL_LABELS.duplicateGoalWarning] : []),
     ];
 
     return (
-        <div className="flex h-full flex-col bg-surface p-2 text-main">
-            {/* Header */}
-            <div className={cnClassNames("flex justify-between items-center pb-2")}>
-                <h2 className="text-md flex-col-1 font-bold text-main">{title}</h2>
-                <div className="flex-cols-2 gap-2 flex">
-                    <Button
-                        onClick={handleCreate}
-                        isCursorPointer
-                        disabled={isLoading || activeTab !== "investment"}
-                        className={cnClassNames("flex items-center gap-2 rounded-lg px-2 py-1 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-70", (isLoading || activeTab !== "investment") ? "bg-accent text-muted" : "bg-primary text-primary-foreground hover:bg-primary-hover")}
-                    >
-                        <Save size={ICON_SIZES.sm} />
-                        {isLoading ? "Saving..." : submitLabel}
-                    </Button>
-                    <Button
-                        onClick={onClose}
-                        tooltip={GENERIC_LABELS.close}
-                        aria-label="Close goal creation form"
-                        className="rounded p-1 text-main transition-colors hover:bg-surface-hover"
-                    >
-                        <X size={ICON_SIZES.md} />
-                    </Button>
-                </div>
-            </div>
+        <div className="flex h-full min-h-0 flex-col bg-surface text-main">
+            <header className="flex items-center justify-between gap-3 border-b border-border-subtle px-4 py-3">
+                <h2 id="goal-create-title" className="text-base font-bold">
+                    {mode === "edit" ? GOAL_LABELS.editGoal : GOAL_LABELS.createGoal}
+                </h2>
+                <button
+                    type="button"
+                    onClick={onRequestClose}
+                    aria-label={GENERIC_LABELS.close}
+                    className="rounded p-2 text-main hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                    <X size={ICON_SIZES.md} aria-hidden="true" />
+                </button>
+            </header>
 
-            {/* Tab Navigation - Using Tabs Component */}
-            <Tabs
-                tabs={tabs}
-                rememberActiveTab={false} // We don't want to persist this across sessions
-                storageKey="wallet.goal-create.activeTab"
-                className="flex-1 overflow-auto"
-                onBeforeTabChange={(newTabId, currentTabId) => {
-                    // Validate current tab before allowing switch
-                    if (validateTab(currentTabId as TabId)) {
-                        setActiveTab(newTabId as TabId);
-                        return true;
-                    }
-                    return false;
-                }}
-            />
+            {!selectedType ? (
+                <section className="flex-1 overflow-y-auto p-4" aria-labelledby="goal-template-title">
+                    <h3 id="goal-template-title" className="text-lg font-semibold">
+                        {GOAL_LABELS.chooseGoalType}
+                    </h3>
+                    <p className="mb-4 mt-1 text-sm text-muted">
+                        {GOAL_LABELS.chooseGoalTypeDescription}
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {GOAL_TEMPLATE_LIST.map((item, index) => {
+                            const Icon = TEMPLATE_ICONS[item.iconName] ?? Target;
+                            return (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    data-goal-first-field={index === 0 ? "true" : undefined}
+                                    onClick={() => handleTemplateSelect(item.id)}
+                                    className={cnClassNames(
+                                        "flex min-h-24 items-start gap-3 rounded-xl border border-border-subtle bg-canvas p-3 text-left transition-colors",
+                                        "hover:border-primary hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus",
+                                    )}
+                                >
+                                    <Icon size={ICON_SIZES.lg} aria-hidden="true" className="mt-1 shrink-0 text-primary" />
+                                    <span className="min-w-0">
+                                        <span className="block font-semibold text-main">{item.label}</span>
+                                        <span className="mt-1 block text-xs text-muted">{item.shortDescription}</span>
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </section>
+            ) : (
+                <>
+                    <form
+                        ref={formRef}
+                        onSubmit={handleSubmit}
+                        className="flex min-h-0 flex-1 flex-col"
+                    >
+                        <div className="flex-1 overflow-y-auto px-4 pb-4">
+                            {mode === "create" && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsChangingType(true);
+                                        setSelectedType(null);
+                                    }}
+                                    className="mb-3 mt-3 text-sm font-medium text-primary underline-offset-2 hover:underline"
+                                >
+                                    {GOAL_LABELS.changeType}: {template.label}
+                                </button>
+                            )}
+                            {mode === "edit" && (
+                                <p className="mb-3 mt-3 text-sm text-muted">
+                                    {GOAL_LABELS.goalType}: <span className="font-semibold text-main">{template.label}</span>
+                                </p>
+                            )}
+
+                            {hasSubmitted && Object.keys(errors).length > 0 && (
+                                <div className="mb-4 rounded-lg border border-danger/50 bg-danger-surface p-3 text-sm text-danger" role="alert">
+                                    <p className="font-semibold">{GOAL_LABELS.fixFormErrors}</p>
+                                    <ul className="mt-1 list-inside list-disc">
+                                        {Object.entries(errors).map(([field, error]) => (
+                                            <li key={field}>{error}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
+                            <section className="border-b border-border-subtle py-4">
+                                <h3 className="mb-3 text-base font-semibold">{GOAL_LABELS.basics}</h3>
+                                {renderField("name", GOAL_LABELS.goalName)}
+                                <div data-goal-field="riskProfile" tabIndex={-1}>
+                                    <Dropdown<GoalRiskProfile>
+                                        label={GOAL_LABELS.riskProfile}
+                                        options={RISK_OPTIONS}
+                                        value={formData.riskProfile}
+                                        onChange={(value) => handleFieldChange("riskProfile", value)}
+                                    />
+                                    {errors.riskProfile && (
+                                        <p className="mt-1 text-xs text-danger">{errors.riskProfile}</p>
+                                    )}
+                                </div>
+                            </section>
+
+                            <section className="border-b border-border-subtle py-4">
+                                <h3 className="mb-3 text-base font-semibold">{GOAL_LABELS.goalAmount}</h3>
+                                <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <label className="flex items-center gap-2 rounded-lg border border-border-subtle p-3 text-sm">
+                                        <input
+                                            type="radio"
+                                            name="goal-amount-mode"
+                                            checked={formData.amountMode !== "future"}
+                                            onChange={() => handleFieldChange("amountMode", "today")}
+                                        />
+                                        {GOAL_LABELS.costInTodaysMoney}
+                                    </label>
+                                    <label className="flex items-center gap-2 rounded-lg border border-border-subtle p-3 text-sm">
+                                        <input
+                                            type="radio"
+                                            name="goal-amount-mode"
+                                            checked={formData.amountMode === "future"}
+                                            onChange={() => handleFieldChange("amountMode", "future")}
+                                        />
+                                        {GOAL_LABELS.futureAmountMode}
+                                    </label>
+                                </div>
+
+                                {helperFields.length > 0 && (
+                                    <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+                                        {helperFields.map((field) => isCurrencyGoalHelper(field.key)
+                                            ? renderCurrencyField(field.key, field.label)
+                                            : renderField(field.key, field.label))}
+                                    </div>
+                                )}
+
+                                {formData.amountMode === "future"
+                                    ? renderCurrencyField("futureAmount", GOAL_LABELS.futureAmount, GOAL_LABELS.futureAmountHint)
+                                    : renderCurrencyField("costToday", GOAL_LABELS.costInTodaysMoney)}
+                                {errors.costToday && formData.amountMode === "future" && (
+                                    <p className="mb-3 text-xs text-danger">{errors.costToday}</p>
+                                )}
+                                <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+                                    {renderField("inflation", GOAL_LABELS.inflationRate, "%")}
+                                </div>
+                            </section>
+
+                            <section className="border-b border-border-subtle py-4">
+                                <h3 className="mb-3 text-base font-semibold">{GOAL_LABELS.timeline}</h3>
+                                {template.id === "emergency" && (
+                                    <label className="mb-4 flex items-center gap-2 text-sm">
+                                        <input
+                                            type="checkbox"
+                                            checked={formData.ongoing === "true"}
+                                            onChange={(event) => handleFieldChange("ongoing", String(event.target.checked))}
+                                        />
+                                        {GOAL_LABELS.ongoing}
+                                    </label>
+                                )}
+                                {retirementFields.length > 0 ? (
+                                    <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+                                        {retirementFields.map((field) =>
+                                            renderField(field.key, field.label, GOAL_LABELS.yearsSuffix),
+                                        )}
+                                        <div className="mb-4 rounded-lg border border-border-subtle bg-canvas px-3 py-2">
+                                            <span className="block text-xs text-muted">{GOAL_LABELS.targetYear}</span>
+                                            <span className="font-semibold">{formData.targetYear}</span>
+                                        </div>
+                                    </div>
+                                ) : !formData.ongoing || template.id !== "emergency" ? (
+                                    renderField("targetYear", GOAL_LABELS.targetYear)
+                                ) : null}
+                                {template.defaults.postGoalYears > 0
+                                    && renderField("postGoalYears", GOAL_LABELS.postGoalYears, GOAL_LABELS.yearsSuffix)}
+                            </section>
+
+                            <section className="border-b border-border-subtle py-4">
+                                <h3 className="mb-3 text-base font-semibold">{GOAL_LABELS.savings}</h3>
+                                <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+                                    {renderCurrencyField("currentValue", GOAL_LABELS.currentGoalSavings)}
+                                    {renderCurrencyField("monthlyInvestment", GOAL_LABELS.monthlyInvestment)}
+                                    {renderField("stepUp", GOAL_LABELS.annualStepUp, "%")}
+                                </div>
+                            </section>
+
+                            <details ref={advancedRef} className="border-b border-border-subtle py-4">
+                                <summary className="cursor-pointer font-semibold text-main">
+                                    {GOAL_LABELS.advanced}
+                                </summary>
+                                <div className="mt-4 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+                                    <div data-goal-field="expectedReturn">
+                                        <FormInput
+                                            label={GOAL_LABELS.expectedReturn}
+                                            value={formData.expectedReturn}
+                                            onChange={(value) => handleFieldChange("expectedReturn", String(value))}
+                                            suffix="%"
+                                            error={errors.expectedReturn}
+                                        />
+                                        <p className="mt-1 text-xs text-muted">
+                                            {GOAL_LABELS.defaultHorizonHint}: {expectedReturnDefault}%
+                                        </p>
+                                    </div>
+                                    {renderField("taxHaircut", GOAL_LABELS.taxHaircut, "%")}
+                                    {renderField("costYear", GOAL_LABELS.costQuotedYear)}
+                                    {renderCurrencyField("invested", GOAL_LABELS.totalInvested)}
+                                    {renderField("notes", GOAL_LABELS.notes)}
+                                </div>
+                            </details>
+                        </div>
+
+                        <aside
+                            className="sticky bottom-0 max-h-[34vh] shrink-0 overflow-y-auto border-t border-border-subtle bg-surface-raised px-4 py-3 shadow-[0_-8px_20px_-16px_rgba(0,0,0,0.5)]"
+                            aria-live="polite"
+                            aria-label={GOAL_LABELS.livePreview}
+                        >
+                            <h3 className="mb-2 text-sm font-semibold">{GOAL_LABELS.livePreview}</h3>
+                            {previewResult?.ok && previewMetrics ? (
+                                <>
+                                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                                        <StatusBadge status={previewMetrics.status ?? GOAL_LABELS.checkInputs} />
+                                        <span className="rounded-full bg-accent px-2 py-1 text-xs font-medium">
+                                            {previewMetrics.bucket === "safety"
+                                                ? GOAL_LABELS.safety
+                                                : previewMetrics.bucket === "balanced"
+                                                    ? GOAL_LABELS.balanced
+                                                    : GOAL_LABELS.growth}
+                                        </span>
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
+                                        <p>{GOAL_LABELS.futureTarget}: <strong>{formatAmount(previewMetrics.targetValue)}</strong></p>
+                                        <p>{GOAL_LABELS.targetInTodaysMoney}: <strong>{formatAmount(previewResult.goal.costToday)}</strong></p>
+                                        <p>{GOAL_LABELS.projectedValueAtTarget}: <strong>{formatAmount(previewMetrics.projectedValue)}</strong></p>
+                                        <p>{GOAL_LABELS.projectedShortfall}: <strong>{formatAmount(previewMetrics.projectedShortfall)}</strong></p>
+                                        <p>
+                                            {GOAL_LABELS.requiredMonthlySip} ({GOAL_LABELS.afterCurrentSavings}):{" "}
+                                            <strong>{GOAL_LABELS.flatSip}: {formatAmount(previewMetrics.requiredSip.afterSavings.flat)}</strong>
+                                            {previewMetrics.requiredSip.afterSavings.stepUp !== null
+                                                && ` / ${GOAL_LABELS.stepUpSip}: ${formatAmount(previewMetrics.requiredSip.afterSavings.stepUp)}`}
+                                        </p>
+                                        <p>
+                                            {GOAL_LABELS.requiredMonthlySip} ({GOAL_LABELS.fromZero}):{" "}
+                                            <strong>{GOAL_LABELS.flatSip}: {formatAmount(previewMetrics.requiredSip.fromZero.flat)}</strong>
+                                            {previewMetrics.requiredSip.fromZero.stepUp !== null
+                                                && ` / ${GOAL_LABELS.stepUpSip}: ${formatAmount(previewMetrics.requiredSip.fromZero.stepUp)}`}
+                                        </p>
+                                    </div>
+                                    {previewWarnings.length > 0 && (
+                                        <ul className="mt-2 list-inside list-disc text-xs text-warning">
+                                            {previewWarnings.map((warning) => <li key={warning}>{warning}</li>)}
+                                        </ul>
+                                    )}
+                                </>
+                            ) : (
+                                <p className="text-xs text-muted">{GOAL_LABELS.completeFieldsForProjection}</p>
+                            )}
+                            {blockingDrawdownWarning && (
+                                <p className="mt-2 text-xs text-danger">{GOAL_LABELS.returnBelowInflationWarning}</p>
+                            )}
+                            {template.id !== "emergency"
+                                && Number(formData.targetYear) - now.getFullYear() <= 3
+                                && Number(formData.targetYear) >= now.getFullYear()
+                                && (
+                                    <p className="mt-2 text-xs text-warning">{GOAL_LABELS.lowRiskGoalAdvice}</p>
+                                )}
+                            <p className="mt-2 text-[10px] text-muted">{GOAL_LABELS.projectionsDisclaimer}</p>
+                        </aside>
+
+                        <footer className="flex justify-end gap-2 border-t border-border-subtle bg-surface px-4 py-3">
+                            <Button
+                                type="button"
+                                onClick={onRequestClose}
+                                className="rounded-lg border border-border-subtle px-3 py-2 text-sm hover:bg-surface-hover"
+                            >
+                                {GENERIC_LABELS.cancel}
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={isSubmitting}
+                                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {isSubmitting ? GOAL_LABELS.saving : GENERIC_LABELS.save}
+                            </Button>
+                        </footer>
+                    </form>
+                </>
+            )}
         </div>
     );
 }

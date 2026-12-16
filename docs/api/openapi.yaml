@@ -1,0 +1,525 @@
+openapi: 3.1.0
+info:
+  title: Next UI Playground API
+  version: 1.0.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    Contract for the versioned goals API. The server stores and validates data;
+    it does not calculate goal metrics or financial projections.
+servers:
+  - url: /api/v1
+security:
+  - ClerkSession: []
+  - BearerJWT: []
+tags:
+  - name: Goals
+    description: Per-user goal storage and lifecycle operations.
+  - name: Settings
+    description: Per-user goal settings.
+  - name: Health
+    description: Public API availability check.
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Public health check. It does not access the database.
+      security: []
+      operationId: getHealth
+      responses:
+        "200":
+          description: The API is healthy.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    const: ok
+        "4XX":
+          $ref: "#/components/responses/Error"
+  /goals:
+    get:
+      tags:
+        - Goals
+      summary: List caller goals
+      description: Returns only the signed-in user's goals, ordered by createdAt ascending.
+      operationId: listGoals
+      responses:
+        "200":
+          description: Caller goals.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - goals
+                properties:
+                  goals:
+                    type: array
+                    maxItems: 500
+                    items:
+                      $ref: "#/components/schemas/Goal"
+        "4XX":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+  /goals/{id}:
+    parameters:
+      - $ref: "#/components/parameters/GoalId"
+    get:
+      tags:
+        - Goals
+      summary: Get a caller goal
+      operationId: getGoal
+      responses:
+        "200":
+          description: The requested goal.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Goal"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      tags:
+        - Goals
+      summary: Create or update a caller goal
+      description: |
+        Upserts the client-supplied UUID. The id in the path must match the id in
+        the body. This operation is idempotent and may restore a previously deleted
+        goal. Server-owned createdAt and updatedAt values are ignored on input.
+        A stale revision returns the current goal as a conflict.
+      operationId: putGoal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoalInput"
+      responses:
+        "200":
+          description: The stored goal.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Goal"
+        "409":
+          $ref: "#/components/responses/RevisionConflict"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - Goals
+      summary: Delete a caller goal
+      description: Deletes the goal if it exists. Missing goals remain successfully deleted.
+      operationId: deleteGoal
+      responses:
+        "204":
+          description: Deleted or already absent.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+        "4XX":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+  /goals/import:
+    post:
+      tags:
+        - Goals
+      summary: Replace caller goals
+      description: |
+        Atomically replaces all of the caller's goals. The request body limit is
+        1 MB. Unknown JSON properties are ignored.
+      operationId: importGoals
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - goals
+              properties:
+                goals:
+                  type: array
+                  maxItems: 500
+                  items:
+                    $ref: "#/components/schemas/GoalInput"
+                settings:
+                  $ref: "#/components/schemas/GoalSettingsInput"
+      responses:
+        "200":
+          description: The imported goal count.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - count
+                properties:
+                  count:
+                    type: integer
+                    minimum: 0
+                    maximum: 500
+        "422":
+          $ref: "#/components/responses/GoalLimitReached"
+        default:
+          $ref: "#/components/responses/Error"
+  /settings:
+    get:
+      tags:
+        - Settings
+      summary: Get caller goal settings
+      description: Returns stored settings or the defaults when none are stored.
+      operationId: getGoalSettings
+      responses:
+        "200":
+          description: Caller goal settings.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalSettings"
+        "4XX":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      tags:
+        - Settings
+      summary: Update caller goal settings
+      description: Uses the same optimistic revision rule as goal updates.
+      operationId: putGoalSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoalSettingsInput"
+      responses:
+        "200":
+          description: Stored goal settings.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalSettings"
+        "409":
+          $ref: "#/components/responses/RevisionConflict"
+        default:
+          $ref: "#/components/responses/Error"
+components:
+  securitySchemes:
+    ClerkSession:
+      type: apiKey
+      in: cookie
+      name: __session
+      description: Clerk browser session cookie. It resolves to the same stable user id as a bearer JWT.
+    BearerJWT:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: API-test or non-browser JWT. It resolves to the same stable user id as the session cookie.
+  parameters:
+    GoalId:
+      name: id
+      in: path
+      required: true
+      description: The caller's goal UUID.
+      schema:
+        type: string
+        format: uuid
+  headers:
+    NoStore:
+      description: API responses must not be cached.
+      required: true
+      schema:
+        type: string
+        enum:
+          - no-store
+  schemas:
+    GoalInput:
+      type: object
+      additionalProperties: true
+      required:
+        - id
+        - revision
+        - name
+        - type
+        - riskProfile
+        - costYear
+        - targetYear
+        - ongoing
+        - costToday
+        - postGoalYears
+        - inflation
+        - expectedReturn
+        - stepUp
+        - taxHaircut
+        - monthlyInvestment
+        - currentValue
+      properties:
+        id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          minimum: 0
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        type:
+          $ref: "#/components/schemas/GoalType"
+        riskProfile:
+          $ref: "#/components/schemas/RiskProfile"
+        costYear:
+          type: integer
+          minimum: 1900
+          maximum: 2500
+        targetYear:
+          type: integer
+          minimum: 1900
+          maximum: 2500
+        ongoing:
+          type: boolean
+        costToday:
+          type: number
+          minimum: 0
+          maximum: 1000000000000
+        postGoalYears:
+          type: integer
+          minimum: 0
+          maximum: 100
+        inflation:
+          type: number
+          minimum: 0
+          maximum: 50
+        expectedReturn:
+          type: number
+          minimum: 0
+          maximum: 50
+        stepUp:
+          type: number
+          minimum: 0
+          maximum: 50
+        taxHaircut:
+          type: number
+          minimum: 0
+          maximum: 50
+        monthlyInvestment:
+          type: number
+          minimum: 0
+          maximum: 1000000000
+        currentValue:
+          type: number
+          minimum: 0
+          maximum: 1000000000000
+        invested:
+          type: number
+          minimum: 0
+          maximum: 1000000000000
+        templateInputs:
+          type: object
+          additionalProperties:
+            type: number
+            not:
+              enum:
+                - .nan
+                - .inf
+                - -.inf
+          maxProperties: 20
+          propertyNames:
+            pattern: "^[a-zA-Z][a-zA-Z0-9]{0,39}$"
+        notes:
+          type: string
+          maxLength: 2000
+        valueHistory:
+          type: array
+          maxItems: 120
+          items:
+            $ref: "#/components/schemas/ValueHistoryItem"
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Server-set. Ignored on input.
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Server-set. Ignored on input.
+    Goal:
+      allOf:
+        - $ref: "#/components/schemas/GoalInput"
+        - type: object
+          additionalProperties: false
+          required:
+            - createdAt
+            - updatedAt
+    GoalType:
+      type: string
+      enum:
+        - emergency
+        - retirement
+        - house
+        - education
+        - school
+        - marriage
+        - vacation
+        - car
+        - custom
+    RiskProfile:
+      type: string
+      enum:
+        - Low
+        - Moderate
+        - High
+    ValueHistoryItem:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - value
+      properties:
+        date:
+          type: string
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+          format: date
+        value:
+          type: number
+          minimum: 0
+          maximum: 1000000000000
+    GoalSettingsInput:
+      type: object
+      additionalProperties: true
+      required:
+        - monthlyCapacity
+        - displayBasis
+        - revision
+      properties:
+        monthlyCapacity:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          maximum: 10000000000
+        displayBasis:
+          type: string
+          enum:
+            - nominal
+            - real
+        revision:
+          type: integer
+          minimum: 0
+    GoalSettings:
+      allOf:
+        - $ref: "#/components/schemas/GoalSettingsInput"
+        - type: object
+          additionalProperties: false
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - VALIDATION_ERROR
+            - UNAUTHENTICATED
+            - FORBIDDEN
+            - NOT_FOUND
+            - REVISION_CONFLICT
+            - PAYLOAD_TOO_LARGE
+            - UNSUPPORTED_MEDIA_TYPE
+            - GOAL_LIMIT_REACHED
+            - RATE_LIMITED
+            - INTERNAL_ERROR
+        message:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        current:
+          description: The current stored Goal or GoalSettings for a revision conflict.
+          oneOf:
+            - $ref: "#/components/schemas/Goal"
+            - $ref: "#/components/schemas/GoalSettings"
+  responses:
+    Error:
+      description: An API error.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: The goal is not found or belongs to another user.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            notFound:
+              value:
+                code: NOT_FOUND
+                message: Goal not found.
+    RevisionConflict:
+      description: The submitted revision does not match the current stored revision.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    GoalLimitReached:
+      description: The caller already has 500 goals or the import would exceed 500.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

@@ -203,7 +203,13 @@ export function futureValueStepUpSIP({
     years,
 }: FutureValueStepUpSIPParams): number {
     if (annualRate === 0) {
-        throw new Error("annualRate must not be zero for step-up SIP calculations.");
+        let annualContribution = monthlyAmount * 12;
+        let futureValue = 0;
+        for (let year = 0; year < years; year += 1) {
+            futureValue += annualContribution;
+            annualContribution *= 1 + stepUpRate;
+        }
+        return futureValue;
     }
 
     const monthlyRate = annualRate / 12;
@@ -247,7 +253,16 @@ export function requiredStepUpSIP({
     years,
 }: RequiredStepUpSIPParams): number {
     if (annualRate === 0) {
-        throw new Error("annualRate must not be zero for step-up SIP calculations.");
+        if (years === 0) {
+            return 0;
+        }
+        let stepUpFactor = 1;
+        let annualContributionFactor = 0;
+        for (let year = 0; year < years; year += 1) {
+            annualContributionFactor += stepUpFactor;
+            stepUpFactor *= 1 + stepUpRate;
+        }
+        return targetFV / (12 * annualContributionFactor);
     }
 
     const monthlyRate = annualRate / 12;

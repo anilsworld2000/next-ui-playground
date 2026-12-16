@@ -1,0 +1,358 @@
+[
+  {
+    "name": "valid full goal",
+    "method": "PUT",
+    "path": "/api/v1/goals/11111111-1111-4111-8111-111111111111",
+    "body": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "revision": 0,
+      "name": "Retirement",
+      "type": "retirement",
+      "riskProfile": "Moderate",
+      "costYear": 2026,
+      "targetYear": 2055,
+      "ongoing": false,
+      "costToday": 100000,
+      "postGoalYears": 25,
+      "inflation": 6,
+      "expectedReturn": 10,
+      "stepUp": 5,
+      "taxHaircut": 6,
+      "monthlyInvestment": 5000,
+      "currentValue": 10000,
+      "invested": 25000,
+      "templateInputs": { "monthlyExpense": 50000 },
+      "notes": "Retirement corpus",
+      "valueHistory": [
+        { "date": "2026-01-01", "value": 10000 },
+        { "date": "2026-01-02", "value": 10500 }
+      ],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-02T00:00:00.000Z"
+    },
+    "expectedStatus": 200
+  },
+  {
+    "name": "minimal goal",
+    "method": "PUT",
+    "path": "/api/v1/goals/22222222-2222-4222-8222-222222222222",
+    "body": {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "revision": 0,
+      "name": "Emergency fund",
+      "type": "emergency",
+      "riskProfile": "Low",
+      "costYear": 2026,
+      "targetYear": 2026,
+      "ongoing": true,
+      "costToday": 0,
+      "postGoalYears": 0,
+      "inflation": 0,
+      "expectedReturn": 0,
+      "stepUp": 0,
+      "taxHaircut": 0,
+      "monthlyInvestment": 0,
+      "currentValue": 0
+    },
+    "expectedStatus": 200
+  },
+  {
+    "name": "bad goal uuid",
+    "method": "PUT",
+    "path": "/api/v1/goals/not-a-uuid",
+    "body": { "id": "not-a-uuid" },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "id": "Must be a UUID." }
+  },
+  {
+    "name": "goal name is empty",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "name": "" },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "name": "Must contain 1 to 150 characters." }
+  },
+  {
+    "name": "goal name is too long",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "name": "Must contain 1 to 150 characters." }
+  },
+  {
+    "name": "invalid goal type",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "type": "unknown" },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "type": "Must be a supported goal type." }
+  },
+  {
+    "name": "invalid risk profile",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "riskProfile": "Medium" },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "riskProfile": "Must be Low, Moderate, or High." }
+  },
+  {
+    "name": "cost year outside range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "costYear": 1899 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "costYear": "Must be an integer from 1900 to 2500." }
+  },
+  {
+    "name": "target year outside range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "targetYear": 2501 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "targetYear": "Must be an integer from 1900 to 2500." }
+  },
+  {
+    "name": "target year before cost year",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "costYear": 2030, "targetYear": 2029 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "targetYear": "Must be greater than or equal to costYear." }
+  },
+  {
+    "name": "cost today outside range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "costToday": 1000000000001 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "costToday": "Must be from 0 to 1000000000000." }
+  },
+  {
+    "name": "post goal years outside range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "postGoalYears": 101 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "postGoalYears": "Must be an integer from 0 to 100." }
+  },
+  {
+    "name": "inflation outside range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "inflation": 51 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "inflation": "Must be from 0 to 50." }
+  },
+  {
+    "name": "expected return outside range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "expectedReturn": -1 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "expectedReturn": "Must be from 0 to 50." }
+  },
+  {
+    "name": "step up outside range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "stepUp": 51 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "stepUp": "Must be from 0 to 50." }
+  },
+  {
+    "name": "tax haircut outside range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "taxHaircut": 51 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "taxHaircut": "Must be from 0 to 50." }
+  },
+  {
+    "name": "monthly investment outside range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "monthlyInvestment": 1000000001 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "monthlyInvestment": "Must be from 0 to 1000000000." }
+  },
+  {
+    "name": "current value outside range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "currentValue": 1000000000001 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "currentValue": "Must be from 0 to 1000000000000." }
+  },
+  {
+    "name": "invested outside range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "invested": -1 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "invested": "Must be from 0 to 1000000000000." }
+  },
+  {
+    "name": "template input key too many",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "templateInputs": { "1invalid": 10 } },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "templateInputs": "Invalid template input key." }
+  },
+  {
+    "name": "template input count exceeded",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "templateInputs": { "a": 1, "b": 2, "c": 3, "d": 4, "e": 5, "f": 6, "g": 7, "h": 8, "i": 9, "j": 10, "k": 11, "l": 12, "m": 13, "n": 14, "o": 15, "p": 16, "q": 17, "r": 18, "s": 19, "t": 20, "u": 21 } },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "templateInputs": "No more than 20 template inputs are allowed." }
+  },
+  {
+    "name": "template input value must be finite",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "templateInputs": { "a": "NaN" } },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "templateInputs.a": "Must be a finite number." }
+  },
+  {
+    "name": "notes too long",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "notes": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "notes": "Must contain no more than 2000 characters." }
+  },
+  {
+    "name": "value history over 120",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "generateValueHistoryCount": 121,
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "valueHistory": "generated" },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "valueHistory": "No more than 120 value history items are allowed." }
+  },
+  {
+    "name": "value history date is invalid",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "valueHistory": [{ "date": "2026-02-30", "value": 10 }] },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "valueHistory.0.date": "Must be a valid YYYY-MM-DD date." }
+  },
+  {
+    "name": "value history value out of range",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "valueHistory": [{ "date": "2026-01-01", "value": -1 }] },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "valueHistory.0.value": "Must be from 0 to 1000000000000." }
+  },
+  {
+    "name": "value history is not ascending",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": 0, "valueHistory": [{ "date": "2026-01-02", "value": 10 }, { "date": "2026-01-01", "value": 9 }] },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "valueHistory": "Dates must be in ascending order." }
+  },
+  {
+    "name": "revision is negative",
+    "method": "PUT",
+    "path": "/api/v1/goals/33333333-3333-4333-8333-333333333333",
+    "body": { "id": "33333333-3333-4333-8333-333333333333", "revision": -1 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "revision": "Must be a non-negative integer." }
+  },
+  {
+    "name": "settings capacity outside range",
+    "method": "PUT",
+    "path": "/api/v1/settings",
+    "body": { "monthlyCapacity": 10000000001, "displayBasis": "nominal", "revision": 0 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "monthlyCapacity": "Must be null or from 0 to 10000000000." }
+  },
+  {
+    "name": "settings display basis invalid",
+    "method": "PUT",
+    "path": "/api/v1/settings",
+    "body": { "monthlyCapacity": null, "displayBasis": "today", "revision": 0 },
+    "expectedStatus": 400,
+    "expectedCode": "VALIDATION_ERROR",
+    "expectedFields": { "displayBasis": "Must be nominal or real." }
+  },
+  {
+    "name": "stale goal revision",
+    "method": "PUT",
+    "path": "/api/v1/goals/44444444-4444-4444-8444-444444444444",
+    "body": { "id": "44444444-4444-4444-8444-444444444444", "revision": 0, "name": "Stale goal", "type": "custom", "riskProfile": "Moderate", "costYear": 2026, "targetYear": 2030, "ongoing": false, "costToday": 100, "postGoalYears": 0, "inflation": 0, "expectedReturn": 0, "stepUp": 0, "taxHaircut": 0, "monthlyInvestment": 0, "currentValue": 0 },
+    "expectedStatus": 409,
+    "expectedCode": "REVISION_CONFLICT"
+  },
+  {
+    "name": "delete twice",
+    "method": "DELETE",
+    "path": "/api/v1/goals/55555555-5555-4555-8555-555555555555",
+    "expectedStatus": 204
+  },
+  {
+    "name": "unknown goal",
+    "method": "GET",
+    "path": "/api/v1/goals/66666666-6666-4666-8666-666666666666",
+    "expectedStatus": 404,
+    "expectedCode": "NOT_FOUND"
+  },
+  {
+    "name": "wrong content type",
+    "method": "PUT",
+    "path": "/api/v1/goals/77777777-7777-4777-8777-777777777777",
+    "body": "not-json",
+    "expectedStatus": 415,
+    "expectedCode": "UNSUPPORTED_MEDIA_TYPE"
+  },
+  {
+    "name": "oversized goal body",
+    "method": "PUT",
+    "path": "/api/v1/goals/77777777-7777-4777-8777-777777777777",
+    "bodySizeBytes": 262145,
+    "expectedStatus": 413,
+    "expectedCode": "PAYLOAD_TOO_LARGE"
+  },
+  {
+    "name": "import over goal limit",
+    "method": "POST",
+    "path": "/api/v1/goals/import",
+    "generateGoalCount": 501,
+    "body": { "goals": "generated", "settings": { "monthlyCapacity": null, "displayBasis": "nominal", "revision": 0 } },
+    "expectedStatus": 422,
+    "expectedCode": "GOAL_LIMIT_REACHED"
+  }
+]

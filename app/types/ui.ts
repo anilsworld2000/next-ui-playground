@@ -7,6 +7,8 @@ export interface Column<T, K extends keyof T = keyof T> {
     sortable?: boolean;
     resizable?: boolean;
     editable?: boolean;
+    /** Set when `render` supplies its own accessible interactive controls. */
+    interactiveContent?: boolean;
     filterable?: boolean;
     render?: (value: T[K], record: T, index: number) => ReactNode;
     onCellSave?: (newValue: T[K], record: T) => void;
