@@ -82,18 +82,18 @@ describe("finance calculations", () => {
             stepUpRate,
             years: 3,
         })).toBeCloseTo(1000, 8);
-        expect(() => futureValueStepUpSIP({
+        expect(futureValueStepUpSIP({
             monthlyAmount: 1000,
             annualRate: 0,
             stepUpRate: 0.1,
             years: 3,
-        })).toThrow("annualRate must not be zero");
-        expect(() => requiredStepUpSIP({
+        })).toBeCloseTo(39720);
+        expect(requiredStepUpSIP({
             targetFV: 100000,
             annualRate: 0,
             stepUpRate: 0.1,
             years: 3,
-        })).toThrow("annualRate must not be zero");
+        })).toBeCloseTo(100000 / (12 * (1 + 1.1 + 1.21)));
     });
 
     it("calculates a lump-sum and a finite retirement corpus with a one-time tax haircut", () => {

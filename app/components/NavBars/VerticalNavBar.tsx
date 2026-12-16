@@ -67,11 +67,13 @@ export default function VerticalNavbar(props: VerticalNavbarProps) {
                         <div className="flex shrink-0 items-center gap-3 p-4">
                             <Button
                                 type="button"
-                                aria-label={isSidebarOpen ? "Close sidebar" : "Open sidebar"}
-                                aria-expanded={isSidebarOpen}
+                                tooltip={isSidebarOpen ? "Close sidebar" : "Open sidebar"}
                                 className={cnClassNames("shrink-0 rounded-xl bg-primary p-2 text-primary-foreground", !isSidebarOpen && "mx-auto")}
                                 onClick={() => setSidebarOpen(!isSidebarOpen)}
                             >
+                                <span className="sr-only">
+                                    {isSidebarOpen ? "Close sidebar" : `Open ${props.title} navigation`}
+                                </span>
                                 {props.icon}
                             </Button>
                             {isSidebarOpen && (
@@ -93,6 +95,7 @@ export default function VerticalNavbar(props: VerticalNavbarProps) {
                                         <button
                                             type="button"
                                             key={item.id}
+                                            aria-label={item.name}
                                             onClick={() => handleNavClick(item.href)}
                                             className={cnClassNames(
                                                 "group relative flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left transition-all",
@@ -155,10 +158,13 @@ export default function VerticalNavbar(props: VerticalNavbarProps) {
                 <div className="fixed bottom-6 left-6 z-50 lg:hidden">
                     <Button
                         type="button"
-                        aria-label={props.title ? `Open ${props.title} navigation` : "Open navigation"}
+                        tooltip={props.title ? `Open ${props.title} navigation` : "Open navigation"}
                         className="rounded-full bg-primary p-4 text-primary-foreground shadow-lg"
                         onClick={() => setSidebarOpen(true)}
                     >
+                        <span className="sr-only">
+                            {props.title ? `Open ${props.title} navigation` : "Open navigation"}
+                        </span>
                         {props.icon}
                     </Button>
                 </div>

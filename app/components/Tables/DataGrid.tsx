@@ -699,7 +699,6 @@ function EditableCell<T extends { id: string | number }>({
     }, [handleSave, record, col.accessor]);
 
     const displayValue = String(record[col.accessor as keyof T] ?? "");
-
     if (col.editable && isEditing) {
         return (
             <input
@@ -715,6 +714,24 @@ function EditableCell<T extends { id: string | number }>({
         );
     }
 
+    const renderedContent = col.render
+        ? (() => {
+            const rendered = col.render(record[col.accessor as keyof T], record, index);
+            if (typeof rendered === "string" || typeof rendered === "number") {
+                return <HighlightedText value={rendered} searchTerm={searchTerm} highlightMatches={highlightMatches} />;
+            }
+            return rendered;
+        })()
+        : <HighlightedText value={displayValue} searchTerm={searchTerm} highlightMatches={highlightMatches} />;
+
+    if (col.interactiveContent && !col.editable) {
+        return (
+            <div className="flex min-h-[1.5rem] w-full items-center text-left" title={displayValue}>
+                {renderedContent}
+            </div>
+        );
+    }
+
     return (
         <button
             type="button"
@@ -724,15 +741,7 @@ function EditableCell<T extends { id: string | number }>({
             disabled={!col.editable}
             title={displayValue}
         >
-            {col.render
-                ? (() => {
-                    const rendered = col.render(record[col.accessor as keyof T], record, index);
-                    if (typeof rendered === "string" || typeof rendered === "number") {
-                        return <HighlightedText value={rendered} searchTerm={searchTerm} highlightMatches={highlightMatches} />;
-                    }
-                    return rendered;
-                })()
-                : <HighlightedText value={displayValue} searchTerm={searchTerm} highlightMatches={highlightMatches} />}
+            {renderedContent}
         </button>
     );
 }

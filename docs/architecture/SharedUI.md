@@ -14,7 +14,7 @@ The selected theme preference is stored in the non-sensitive `app-theme` cookie.
 
 ## Controls
 
-Use the shared `Button` component for action buttons. Use Lucide icons and `ICON_SIZES` from `app/utils.ts`. Icon-only controls need a tooltip, title, or accessible label. Prefer existing controls and composition patterns over new one-off primitives.
+Use the shared `Button` component for action buttons. Use Lucide icons and `ICON_SIZES` from `app/utils.ts`. Icon-only controls need a tooltip, title, or accessible label. Collapsed vertical navigation items retain accessible names even when their visible labels are hidden. Prefer existing controls and composition patterns over new one-off primitives.
 
 `Card` supports both content cards with `onClick` and navigation cards with `href`. Use `href` for cards whose entire surface navigates to another route; do not nest a `Link` inside a `Card`.
 
@@ -46,3 +46,5 @@ Manual visual verification remains a human QA responsibility: all six theme pale
 Interactive controls must have an accessible name, visible focus behavior, and disabled states where an action is unavailable. Keep browser-only APIs in client components. Validate file input at runtime in addition to the input `accept` attribute.
 
 `DataGrid` keeps `enableSelection` as the legacy checkbox-selection switch. New consumers can set `selectionMode` to `"checkbox"`, `"row"`, or `"cell"`; row selections use `onSelectionChange`, while cell selections use `onCellSelectionChange`. Focus and selected-cell outlines use inset rings so the rounded grid container does not clip the outer edges of corner cells.
+
+`Column.interactiveContent` is an opt-in for renderers that provide their own accessible interactive controls. Such content is rendered without the grid's disabled cell button wrapper, avoiding nested controls; columns without this option retain their existing behavior.
