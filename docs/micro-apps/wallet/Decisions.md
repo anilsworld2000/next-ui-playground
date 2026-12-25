@@ -4,6 +4,12 @@
 
 Wallet workflows use mock data or local files where applicable. Goals are stored in browser localStorage through the repository boundary; there is no remote API or database, and goal data does not synchronize across browsers or devices.
 
+## Demo access and persistence boundary
+
+Wallet login is a demo access gate: any visitor can create a session by choosing a name and role. It is not account authentication, and Admin has no extra permission today. The client user context receives the display name and email through a server action that reads the session server-side; it does not read the `HttpOnly` cookie. Top-nav sign-out invokes the server action that deletes the session cookie and redirects to `/login`.
+
+No server-side persistence or API until real auth exists.
+
 ## Shared dashboard controls
 
 Wallet reuses shared `DashboardLayout`, `WalletSectionLayout`, `DataGrid`, `ControlBar`, `Tabs`, charts, forms, drawers, and theme utilities to keep repeated dashboard behavior consistent.

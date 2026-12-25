@@ -67,7 +67,7 @@ Keep domain state and behavior inside the owning micro app. Shared components sh
 - The former aggregate type module mixed navigation, shared UI, playground, wallet, and domain contracts; these contracts now have focused ownership modules.
 - Route navigation metadata is duplicated inside micro-app layouts.
 - `UserContext` is presentation state, not authentication or authorization.
-- The app now exposes a server-only auth boundary in `app/auth/session.ts`, plus a demo login flow in `app/login/page.tsx`, so the wallet routes can enforce a genuine route access check instead of relying on UI state.
+- Wallet routes use a **demo access gate**: any visitor can create a session by choosing a name and role. This is not account authentication. The Admin role has no extra permission today. The root `UserProvider` obtains the display name and email through the `getSessionProfile` server action; client code does not read the `HttpOnly` session cookie.
 - Theme palettes use root CSS custom properties mapped to Tailwind v4 semantic utilities. `useTheme()` exposes theme selection state only; the Paper palette adds Reading-specific long-form typography without changing typography on other routes.
 - Theme preference is read from a validated root-readable cookie, preventing a saved-theme hydration flash. Reading it in the root layout makes all routes request-dynamic; this is an explicit tradeoff if static generation becomes important.
 - Responsive navigation, focus management, and mobile shell behavior are not yet explicit shared responsibilities.
@@ -99,7 +99,7 @@ Recommended ownership:
 4. Split the former aggregate type file into shared navigation/UI types and domain-local types. **Completed:** active consumers now import from focused modules under `app/types`, `app/playground`, and `app/wallet`.
 5. Keep only truly global providers in the root layout. **Completed for current providers:** theme and user state are shell-wide; route breadcrumbs are derived locally in `TopNavBar`.
 6. Add typed, route-local navigation configuration files. **Completed:** feature-level nav metadata now lives beside each route in a typed config module.
-7. Add server-side schema validation and authorization before persistence. **Completed for the route boundary:** wallet routes now enforce access with `app/auth/session.ts` and a cookie-backed demo login flow in `app/login/page.tsx`.
+7. Add server-side schema validation and authorization before persistence. **Partial:** Wallet routes check the demo session cookie through `app/auth/session.ts`, but the public demo login is not account authentication and Wallet data has no server-side persistence.
 8. Make `DashboardLayout` own responsive desktop/mobile navigation behavior.
 9. Add tests for domain calculations, shared shell behavior, navigation, and API boundaries.
 10. Replace palette-specific theme classes with root CSS-variable tokens. **Completed:** root palettes and server initialization are in place; active shared and route-owned surfaces use semantic utilities; the styling compatibility facade has been removed.
@@ -128,7 +128,7 @@ Next action: complete browser visual verification of all six palettes, including
 ### Security and scalability principles
 
 - Treat client contexts as UI state, never as an access-control boundary.
-- Add a server-only auth boundary for session validation, authorization, and protected routes; the current `UserContext` remains profile-only presentation data and the app now uses `app/auth/session.ts` plus cookie-based login in `app/login/page.tsx` to guard wallet routes.
+- Add a server-only auth boundary for session validation, authorization, and protected routes. The current Wallet gate checks a cookie issued by the public demo login; it is not account authentication. `UserContext` remains profile-only presentation data and receives its profile from the `getSessionProfile` server action rather than reading the `HttpOnly` cookie.
 - Validate and authorize every server mutation independently.
 - Keep secrets, database clients, and repositories in server-only modules.
 - Validate uploaded content by size, type, and content where applicable.

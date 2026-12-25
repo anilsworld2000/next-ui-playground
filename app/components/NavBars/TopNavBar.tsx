@@ -7,11 +7,12 @@ import ThemeButton from "../Buttons/ThemeButton";
 import cnClassNames from "@/app/utils";
 import { getDashboardTitle } from "../../config/dashboardRegistry";
 import { useUser } from "@/app/hooks/UserContext";
+import { signOut } from "@/app/login/actions";
 import UserSection from "../UserSections/UserSection";
 
 export default function TopNavBar() {
     const pathname = usePathname();
-    const { user, signOut } = useUser();
+    const { user } = useUser();
     const routes = pathname
         ? pathname.split("/").filter(Boolean).map((_, index, segments) => `/${segments.slice(0, index + 1).join("/")}`)
         : [];
@@ -72,7 +73,9 @@ export default function TopNavBar() {
                         name={user.name}
                         email={user.email}
                         layout="horizontal"
-                        onSignOut={signOut}
+                        onSignOut={() => {
+                            void signOut();
+                        }}
                     />
                 ) : (
                     <HorizontalNavBar
