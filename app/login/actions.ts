@@ -2,7 +2,17 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE_NAME, type AuthUser, type UserRole } from "@/app/auth/session";
+import { getSessionUser, SESSION_COOKIE_NAME, type AuthUser, type UserRole } from "@/app/auth/session";
+
+export async function getSessionProfile() {
+    const user = await getSessionUser();
+    if (!user) return null;
+
+    return {
+        name: user.name,
+        email: user.email,
+    };
+}
 
 export async function signIn(formData: FormData) {
     const name = String(formData.get("name") ?? "Demo User").trim() || "Demo User";
@@ -32,5 +42,5 @@ export async function signIn(formData: FormData) {
 export async function signOut() {
     const cookieStore = await cookies();
     cookieStore.delete(SESSION_COOKIE_NAME);
-    redirect("/");
+    redirect("/login");
 }
