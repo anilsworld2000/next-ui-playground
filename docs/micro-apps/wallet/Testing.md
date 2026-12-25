@@ -4,7 +4,7 @@
 
 - Open `/wallet` and verify sidebar navigation.
 - Open every Wallet route directly and through the sidebar.
-- Goals: create a goal from each of the nine templates; edit and save a round trip while preserving current value and post-goal years; switch amount basis; verify helper-derived cost and future-amount conversion; validate all fields; inspect the live projection; change type; and discard/keep dirty edits.
+- Goals: create a goal from each of the nine templates; verify grouped decimal currency values (for example, `1,234.5` and `1,23,456.78`) save successfully; edit and save a round trip while preserving current value and post-goal years; switch amount basis; verify helper-derived cost and future-amount conversion; validate all fields; inspect the live projection; change type; and discard/keep dirty edits.
 - Goals navigation: click a card title and a list-row name to open details; verify the pencil/action still opens edit, and the details drawer's Edit and Delete actions work as expected.
 - Goals drawer accessibility: verify dialog name/modal semantics, initial field focus, Tab trapping, focus restoration, and body-scroll unlock on every close path.
 - Goals progress updates: update from the card using a grouped or shorthand value, submit with Enter, cancel with Escape, reject negatives, and verify the latest snapshot date appears beneath the current value.
@@ -30,7 +30,7 @@
 - `goalMetrics.test.ts`: target/projected metrics, retirement and zero-rate anchors, status boundaries, overdue/ongoing goals, invalid drawdown inputs, and yearly flat/step-up projection endpoints within ₹1 of `projectedValue`.
 - `goalSummary.test.ts`: totals, bucket grouping, first-year SIP selection, lump sums, missing/under/over/zero capacity, and real-basis deflation. The ₹100,000-at-8%-for-10-years anchor is approximately ₹46,319.
 - `goalForm.test.ts`: edit round trips preserve metadata and value history; template changes retain touched fields; future-amount mode converts once; create-edit-save preserves fields.
-- `goalAmounts.test.ts`: Indian amount shorthand parsing and grouping.
+- `goalAmounts.test.ts`: Indian amount shorthand parsing, Indian and Western grouped decimals, formatter/parser round trips, and invalid grouping.
 - `goalTemplates.test.ts`: template defaults and default-return bands.
 - `goalHistory.test.ts`: new-day append, same-day replacement, unchanged no-op, chronological ordering, and the 120-snapshot cap.
 - `goalRows.test.ts`: flattened rows, null-safe sorting, and filtering.

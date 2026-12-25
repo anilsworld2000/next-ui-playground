@@ -20,8 +20,8 @@ export function parseIndianAmount(text: string): number | null {
 
     const numericText = plainMatch[1];
     if (numericText.includes(",")) {
-        const hasValidGrouping = /^\d{1,3}(,\d{3})+$/.test(numericText)
-            || /^\d{1,2}(,\d{2})*,\d{3}$/.test(numericText);
+        const hasValidGrouping = /^\d{1,3}(,\d{3})+(?:\.\d+)?$/.test(numericText)
+            || /^\d{1,2}(,\d{2})*,\d{3}(?:\.\d+)?$/.test(numericText);
         if (!hasValidGrouping) return null;
     }
 

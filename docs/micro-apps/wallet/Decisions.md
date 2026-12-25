@@ -44,7 +44,7 @@ Goal inputs are independent of the personal Excel tracker and are kept in sync b
 
 ## Goals form workflow
 
-Adding a goal starts with a template picker, then uses a single scrolling form. Shared `Tabs` is intentionally not used because hiding sections allowed incomplete submissions and obscured the live projection. The preview remains visible in a sticky drawer panel while the fields scroll. A Goals-local `CurrencyInput` wraps `FormInput` in text mode; the shared input API remains unchanged. Edit mode starts with stored values marked as touched, and the drawer confirms before discarding edits. Focus trapping, focus restoration, and body-scroll locking remain route-owned.
+Adding a goal starts with a template picker, then uses a single scrolling form. Shared `Tabs` is intentionally not used because hiding sections allowed incomplete submissions and obscured the live projection. The preview remains visible in a sticky drawer panel while the fields scroll. A Goals-local `CurrencyInput` wraps `FormInput` in text mode; the shared input API remains unchanged. Its amount parser accepts valid Indian and Western digit grouping with optional decimal fractions so values remain valid after live formatting. Edit mode starts with stored values marked as touched, and the drawer confirms before discarding edits. Focus trapping, focus restoration, and body-scroll locking remain route-owned.
 
 ## Goal progress snapshots
 
